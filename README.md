@@ -33,3 +33,7 @@ npm install
 npm run build:css
 npm test
 ```
+
+## 라이선스
+
+MIT License — 자유롭게 사용, 수정, 재배포할 수 있으며 저작권 표시를 유지해 주세요. 자세한 내용은 [LICENSE](LICENSE)를 참고하세요.
