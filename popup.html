@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Context AI 번역기</title>
+  <link rel="stylesheet" href="dist/tailwind.css" />
+</head>
+<body class="w-[360px] bg-white text-[#111111] text-[14px] leading-normal font-sans antialiased selection:bg-[#1a4be0]/15 selection:text-[#111111]">
+  <!-- Header: equal 16px edges, 1px hairline, single status indicator -->
+  <header class="px-4 py-3.5 border-b border-[#111111]/12 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <svg class="w-5 h-5 shrink-0 text-[#111111]" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="17" height="17" rx="3" stroke="currentColor" stroke-width="1.5" />
+        <path d="M6 13.5L8.6 6.5H9.6L12.2 13.5M6.9 11.2H11.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
+        <path d="M13.5 7.5H15.5M14.5 6.5V13.5" stroke="#1a4be0" stroke-width="1.5" stroke-linecap="square" />
+      </svg>
+      <h1 class="text-[15px] font-semibold tracking-[-0.02em] text-[#111111] truncate">Context AI 번역기</h1>
+    </div>
+    <span id="statusBadge" class="text-[13px] font-medium px-2 py-0.5 rounded-[4px] bg-[#f4f4f4] text-[#6b6b6b] shrink-0">원문</span>
+  </header>
+
+  <main class="divide-y divide-[#111111]/12">
+    <!-- Primary action section: one button pair (solid primary + flat secondary) -->
+    <section class="p-4 flex flex-col gap-3">
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          id="translateBtn"
+          type="button"
+          class="h-11 px-4 rounded-[4px] bg-[#1a4be0] text-white text-[14px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-150 hover:bg-[#143db8] active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a4be0] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:translate-y-0"
+        >
+          <span id="translateBtnLabel">페이지 번역</span>
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+          </svg>
+        </button>
+
+        <button
+          id="rollbackBtn"
+          type="button"
+          disabled
+          class="h-11 px-4 rounded-[4px] bg-[#f4f4f4] text-[#111111] border border-[#111111]/15 text-[14px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-150 hover:bg-[#eaeaea] active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a4be0] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:translate-y-0"
+        >
+          <span>원문 복원</span>
+        </button>
+      </div>
+
+      <!-- Progress row (shown only when active/completed) -->
+      <div id="progressSection" class="hidden flex flex-col gap-1.5 pt-1">
+        <div class="w-full h-1 bg-[#f4f4f4] rounded-[2px] overflow-hidden">
+          <div id="progressBar" class="h-full bg-[#1a4be0] transition-all duration-200" style="width: 0%"></div>
+        </div>
+        <p id="progressText" class="text-[13px] text-[#6b6b6b]">준비 중...</p>
+      </div>
+
+      <!-- Inline alert -->
+      <div id="alertBox" class="hidden px-3 py-2 rounded-[4px] text-[13px] break-words border" role="alert"></div>
+    </section>
+
+    <!-- Tooltip option row: flat, no nested card -->
+    <section class="px-4 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-[14px] font-medium text-[#111111]">호버 원문 툴팁</p>
+        <p class="text-[13px] text-[#6b6b6b]">번역된 문장 위에 커서를 올리면 원문 표시</p>
+      </div>
+      <label class="relative inline-flex items-center cursor-pointer shrink-0">
+        <input id="tooltipToggle" type="checkbox" checked class="sr-only peer" />
+        <div class="w-10 h-6 bg-[#d4d4d4] rounded-[4px] peer-checked:bg-[#1a4be0] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#1a4be0] transition-colors after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-[2px] after:h-[18px] after:w-[18px] after:transition-transform peer-checked:after:translate-x-4"></div>
+      </label>
+    </section>
+
+    <!-- Gemini API Settings: flat disclosure -->
+    <details id="settingsDetails" class="group" open>
+      <summary class="px-4 py-3 list-none cursor-pointer flex items-center justify-between gap-2 select-none hover:bg-[#f4f4f4]/60 transition-colors [&::-webkit-details-marker]:hidden">
+        <span class="text-[14px] font-medium text-[#111111]">Gemini API 설정</span>
+        <div class="flex items-center gap-2">
+          <span id="keyIndicator" class="text-[13px] font-medium text-[#6b6b6b]">미설정</span>
+          <svg class="w-4 h-4 text-[#6b6b6b] transition-transform duration-150 group-open:rotate-180" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+          </svg>
+        </div>
+      </summary>
+
+      <div class="px-4 pb-4 pt-1 flex flex-col gap-3">
+        <div class="flex flex-col gap-1">
+          <label for="apiKeyInput" class="text-[13px] font-medium text-[#6b6b6b]">API 키</label>
+          <div class="flex gap-1.5">
+            <input
+              id="apiKeyInput"
+              type="password"
+              placeholder="AIza..."
+              autocomplete="off"
+              spellcheck="false"
+              class="w-full h-10 bg-[#f4f4f4] text-[#111111] placeholder:text-[#6b6b6b]/70 border border-[#111111]/15 rounded-[4px] px-3 text-[13px] font-mono outline-none focus:bg-white focus:border-[#1a4be0]"
+            />
+            <button
+              id="toggleKeyBtn"
+              type="button"
+              aria-label="API 키 표시 전환"
+              class="h-10 px-3 bg-[#f4f4f4] text-[#111111] border border-[#111111]/15 rounded-[4px] text-[13px] font-medium cursor-pointer hover:bg-[#eaeaea] shrink-0"
+            >보기</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="flex flex-col gap-1">
+            <label for="modelSelect" class="text-[13px] font-medium text-[#6b6b6b]">모델</label>
+            <select
+              id="modelSelect"
+              class="w-full h-10 bg-[#f4f4f4] text-[#111111] border border-[#111111]/15 rounded-[4px] px-2.5 text-[13px] outline-none focus:bg-white focus:border-[#1a4be0]"
+            >
+              <option value="gemini-4-hydrogen">gemini-4-hydrogen (기본 · 균형)</option>
+              <option value="gemini-4-neon">gemini-4-neon (유료 전용 · 고지능)</option>
+              <option value="gemini-4-carbon">gemini-4-carbon (유료 전용 · 최고 추론)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (초고속)</option>
+              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (경량)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="langSelect" class="text-[13px] font-medium text-[#6b6b6b]">번역 언어</label>
+            <select
+              id="langSelect"
+              class="w-full h-10 bg-[#f4f4f4] text-[#111111] border border-[#111111]/15 rounded-[4px] px-2.5 text-[13px] outline-none focus:bg-white focus:border-[#1a4be0]"
+            >
+              <option value="Korean">한국어</option>
+              <option value="English">English</option>
+              <option value="Japanese">日本語</option>
+              <option value="Simplified Chinese">中文 (简体)</option>
+              <option value="Spanish">Español</option>
+              <option value="French">Français</option>
+              <option value="German">Deutsch</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <button
+            id="testKeyBtn"
+            type="button"
+            class="text-[13px] font-medium text-[#1a4be0] underline-offset-4 hover:underline cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >연결 테스트</button>
+          <button
+            id="saveSettingsBtn"
+            type="button"
+            class="h-9 px-3.5 rounded-[4px] bg-[#f4f4f4] text-[#111111] border border-[#111111]/15 text-[13px] font-medium cursor-pointer transition-colors hover:bg-[#eaeaea] active:translate-y-px"
+          >설정 저장</button>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <footer class="px-4 py-2.5 border-t border-[#111111]/12 bg-[#f4f4f4] flex items-center justify-between text-[13px] text-[#6b6b6b]">
+    <span>소스코드 · <code class="font-mono text-[#111111]">`백틱`</code> 보호 활성</span>
+    <span class="font-mono text-[#6b6b6b]">v1.0</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
